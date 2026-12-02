@@ -1,11 +1,11 @@
 %global forgeurl    https://github.com/boltgolt/%{name}
-%global commit      d3ab99382f88f043d15f15c1450ab69433892a1c
+%global tag         v3.0.1
 
 %forgemeta
 
 Name:           howdy
-Version:        3.0.0
-Release:        7%{?dist}
+Version:        3.0.1
+Release:        1%{?dist}
 Summary:        Windows Hello™ style authentication for Linux
 
 # The entire source code is GPL-3.0-or-later except:
@@ -79,16 +79,34 @@ chmod 0755 howdy/src/compare.py
 sed -i "/install_data('dlib-data\/install.sh',.*/d"  howdy/src/meson.build
 
 %build
+# Since 3.0.1 howdy and howdy-gtk are two separate meson projects,
+# the top-level meson.build no longer exists.
+pushd -n howdy
 %meson \
     -Ddlib_data_dir=%{_datadir}/%{name}/dlib-data/ \
     -Dinstall_in_site_packages=true \
     -D python.bytecompile=-1 \
-    -D with_polkit=true \
     -D python_path=%{python3}
 %meson_build
+popd -n
+
+pushd -n howdy-gtk
+%meson \
+    -Ddlib_data_dir=%{_datadir}/%{name}/dlib-data/ \
+    -Dinstall_in_site_packages=true \
+    -D python.bytecompile=-1 \
+    -D with_polkit=true
+%meson_build
+popd -n
 
 %install
+pushd -n howdy
 %meson_install
+popd -n
+
+pushd -n howdy-gtk
+%meson_install
+popd -n
 
 # Install environment variables
 install -Dm 0644 %{S:1} %{buildroot}%{_sysconfdir}/profile.d/%{name}.sh
@@ -117,7 +135,6 @@ install -Dm 0644 howdy/src/dlib-data/*.dat -t %{buildroot}%{_datadir}/%{name}/dl
 %{_datadir}/%{name}/logo.png
 %{bash_completions_dir}/%{name}
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.png
-%{_datadir}/polkit-1/actions/com.github.boltgolt.howdy-gtk.policy
 %{_libdir}/security/pam_howdy.so
 %{_mandir}/man1/%{name}.1*
 %{python3_sitelib}/%{name}/
@@ -129,7 +146,9 @@ install -Dm 0644 howdy/src/dlib-data/*.dat -t %{buildroot}%{_datadir}/%{name}/dl
 %files gtk
 %{_bindir}/%{name}-gtk
 %{_datadir}/%{name}-gtk/
+%{_datadir}/applications/%{name}-gtk.desktop
 %{_datadir}/icons/hicolor/scalable/apps/%{name}-gtk.png
+%{_datadir}/polkit-1/actions/com.github.boltgolt.%{name}-gtk.policy
 %{python3_sitelib}/%{name}-gtk/
 
 %files data
@@ -138,6 +157,12 @@ install -Dm 0644 howdy/src/dlib-data/*.dat -t %{buildroot}%{_datadir}/%{name}/dl
 %{_datadir}/%{name}/dlib-data/*.dat
 
 %changelog
+* Tue Nov 17 2026 Alex Shek <hms.starryfish@gmail.com> - 3.0.1-1
+- Update to 3.0.1
+- Build howdy and howdy-gtk as the two separate meson projects they now are
+- Ship the polkit policy and the new desktop file in the gtk subpackage
+- Keep 0001-remove-exists-check.patch, the fs.exists() check is still present
+
 * Sun Jul 20 2025 Arthur Bols <copr@bols.dev> - 3.0.0-7
 - Remove dependency on ffmpeg-python
 
